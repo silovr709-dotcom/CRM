@@ -8,7 +8,7 @@ export interface DealStatusMeta {
   value: DealStatus;
   label: string;
   hint: string;
-  stage: 'lead' | 'offer' | 'approved' | 'production' | 'closed';
+  stage: 'lead' | 'offer' | 'approved' | 'production' | 'warehouse' | 'reclamation' | 'closed';
   /** Цвет для бейджа. */
   tone: string;
 }
@@ -23,6 +23,8 @@ export const DEAL_STATUSES: DealStatusMeta[] = [
   { value: 'factorySent', label: 'Передано на фабрику', hint: 'пакет отправлен', stage: 'production', tone: 'amber' },
   { value: 'production', label: 'В производстве', hint: 'контроль сроков', stage: 'production', tone: 'amber' },
   { value: 'ready', label: 'Готово', hint: 'готово к выдаче', stage: 'production', tone: 'amber' },
+  { value: 'warehouse', label: 'На складе', hint: 'заказ поступил на склад', stage: 'warehouse', tone: 'blue' },
+  { value: 'reclamation', label: 'Рекламация', hint: 'переделка, замена или перезаказ', stage: 'reclamation', tone: 'red' },
   { value: 'delivered', label: 'Выдано', hint: 'заказ закрыт', stage: 'closed', tone: 'slate' },
   { value: 'rejected', label: 'Отказ', hint: 'зафиксировать причину', stage: 'closed', tone: 'red' },
 ];
@@ -74,6 +76,8 @@ export function defaultNextAction(status: DealStatus): string {
     case 'factorySent': return 'Получить подтверждение фабрики';
     case 'production': return 'Проверить срок производства и готовность';
     case 'ready': return 'Согласовать выдачу, доставку или монтаж';
+    case 'warehouse': return 'Проверить комплектность и согласовать выдачу или монтаж';
+    case 'reclamation': return 'Согласовать переделку, замену или перезаказ';
     case 'delivered': return 'Закрыть заказ и запросить отзыв';
     case 'rejected': return 'Зафиксировать причину отказа';
     default: return 'Следующий контакт с клиентом';
@@ -101,6 +105,10 @@ export function dealMessage(deal: Deal, clientName: string, paid: number, fmt: (
       return `${name}, ваш заказ «${deal.title}» в производстве. Остаток к оплате: ${remainder}.`;
     case 'ready':
       return `${name}, заказ «${deal.title}» готов. Остаток к оплате ${remainder} — давайте согласуем доставку и монтаж.`;
+    case 'warehouse':
+      return `${name}, заказ «${deal.title}» поступил на склад. Давайте согласуем выдачу, доставку или монтаж.`;
+    case 'reclamation':
+      return `${name}, по заказу «${deal.title}» оформлена рекламация. Мы сообщим о сроках исправления.`;
     case 'delivered':
       return `${name}, спасибо за заказ «${deal.title}»! Будем рады рекомендациям и всегда поможем с сервисом.`;
     default:

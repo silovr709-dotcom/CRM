@@ -12,6 +12,8 @@ export type DealStatus =
   | 'factorySent'
   | 'production'
   | 'ready'
+  | 'warehouse'
+  | 'reclamation'
   | 'delivered'
   | 'rejected';
 
@@ -229,6 +231,10 @@ export interface Deal {
   contractAt?: string;
   /** Журнал общения: звонки, сообщения, встречи. Новые — в конце. */
   contacts?: ContactEntry[];
+  /** Дата поступления заказа на склад. */
+  warehouseAt?: string;
+  /** Что требуется переделать, заменить или перезаказать по рекламации. */
+  reclamationDetails?: string;
   /** Причина отказа. */
   lostReason?: string;
   comment?: string;

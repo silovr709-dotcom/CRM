@@ -62,7 +62,7 @@ export default function QuickContractModal({ clientId, onClose, onCreated }: {
         </label>
         <label className="field">Этап
           <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as DealStatus })}>
-            {(['draft', 'approved', 'inProduction', 'ready', 'delivered'] as DealStatus[]).map((st) => (
+            {(['draft', 'approved', 'production', 'ready', 'warehouse', 'reclamation', 'delivered'] as DealStatus[]).map((st) => (
               <option key={st} value={st}>{statusMeta(st).label}</option>
             ))}
           </select>

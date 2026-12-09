@@ -17,12 +17,14 @@ export interface StageDef {
   statuses: DealStatus[];
 }
 
-/** Пять этапов воронки — по ним же работает доска. */
+/** Этапы воронки — по ним же работает доска. */
 export const CRM_STAGES: StageDef[] = [
   { id: 'lead', title: 'Лид и расчёт', hint: 'замер, данные, просчёт', statuses: ['draft', 'calculating'] },
   { id: 'offer', title: 'КП у клиента', hint: 'отправлено, клиент думает', statuses: ['offerSent', 'clientThinking'] },
   { id: 'approved', title: 'Согласовано', hint: 'договор и проверка', statuses: ['approved', 'techCheck'] },
   { id: 'production', title: 'Производство', hint: 'фабрика и готовность', statuses: ['factorySent', 'production', 'ready'] },
+  { id: 'warehouse', title: 'На складе', hint: 'поступил на склад', statuses: ['warehouse'] },
+  { id: 'reclamation', title: 'Рекламация', hint: 'переделка или перезаказ', statuses: ['reclamation'] },
   { id: 'closed', title: 'Закрыто', hint: 'выдано или отказ', statuses: ['delivered', 'rejected'] },
 ];
 

@@ -16,10 +16,14 @@ const baseData = {
 };
 
 describe('проверка и восстановление базы', () => {
-  it('принимает свою структуру', () => {
-    const data = validateData(baseData);
+  it('принимает свою структуру и сохраняет данные новых этапов', () => {
+    const data = validateData({
+      ...baseData,
+      deals: [makeDeal({ status: 'warehouse', warehouseAt: '2026-12-01', reclamationDetails: 'Фасад — перезаказать' })],
+    });
     expect(data?.deals).toHaveLength(1);
     expect(data?.settings.companyName).toBe('Студия');
+    expect(data?.deals[0]).toMatchObject({ status: 'warehouse', warehouseAt: '2026-12-01', reclamationDetails: 'Фасад — перезаказать' });
   });
 
   it('отбрасывает мусор и чинит старые записи', () => {

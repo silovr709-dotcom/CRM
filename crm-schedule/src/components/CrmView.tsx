@@ -341,7 +341,7 @@ export default function CrmView(props: {
               <label>Этап
                 <select defaultValue="" onChange={(event) => { if (event.target.value) bulk.status(event.target.value as DealStatus); }}>
                   <option value="">— изменить —</option>
-                  {(['calculating', 'offerSent', 'clientThinking', 'approved', 'techCheck', 'factorySent', 'production', 'ready', 'delivered', 'rejected'] as DealStatus[])
+                  {(['calculating', 'offerSent', 'clientThinking', 'approved', 'techCheck', 'factorySent', 'production', 'ready', 'warehouse', 'reclamation', 'delivered', 'rejected'] as DealStatus[])
                     .map((status) => <option key={status} value={status}>{statusMeta(status).label}</option>)}
                 </select>
               </label>

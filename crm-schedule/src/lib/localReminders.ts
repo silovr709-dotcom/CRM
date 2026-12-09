@@ -156,6 +156,16 @@ export async function syncLocalReminderSchedule(planned: PlannedReminder[]): Pro
   if (Notification.permission !== 'granted') return { supported: true, scheduled: 0 };
   const reg = await registration();
   if (!reg?.showNotification) return { supported: true, scheduled: 0 };
+  // If this device has Web Push enabled, the server already delivers the same
+  // reminder to it. Do not also queue a local trigger (that creates two alerts).
+  try {
+    if (await reg.pushManager.getSubscription()) {
+      const existing = readLocalSchedule();
+      for (const id of Object.keys(existing)) await closeByTag(reg, id);
+      writeLocalSchedule({});
+      return { supported: true, scheduled: 0 };
+    }
+  } catch { /* keep local scheduling available if subscription lookup fails */ }
   const Trigger = triggerCtor();
   if (!Trigger) return { supported: false, scheduled: 0 };
 

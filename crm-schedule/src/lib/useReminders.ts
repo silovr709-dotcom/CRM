@@ -191,7 +191,9 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
                 notifyAt: new Date().toISOString(),
                 offsetMinutes: 0,
                 priority: 'normal',
-                channels: ['inapp', 'browser', 'sound'],
+                // The server sends the system push to subscribed devices; this local
+                // path keeps the in-app alert without showing a second browser popup.
+                channels: ['inapp', 'sound'],
                 waitingForQuiet: false,
               });
               delivered.add(id);
@@ -214,7 +216,7 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
                   notifyAt: new Date().toISOString(),
                   offsetMinutes: 0,
                   priority: 'high',
-                  channels: ['inapp', 'browser', 'sound', 'title'],
+                  channels: ['inapp', 'sound', 'title'],
                   waitingForQuiet: false,
                 });
                 delivered.add(id);
@@ -249,7 +251,8 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
         // Если система уже показала это уведомление по локальному расписанию
         // (приложение было закрыто), второй раз в «браузер» не шлём.
         const localRegistry = readLocalSchedule();
-        const forDelivery = result.fire.map((reminder) => (wasShownLocally(reminder.id, localRegistry, Date.now())
+        const pageIsVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+        const forDelivery = result.fire.map((reminder) => (pageIsVisible || wasShownLocally(reminder.id, localRegistry, Date.now())
           ? { ...reminder, channels: reminder.channels.filter((channel) => channel !== 'browser') }
           : reminder));
         void deliverReminders(forDelivery, {

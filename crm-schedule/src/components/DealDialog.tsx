@@ -276,6 +276,22 @@ export default function DealDialog({ dealId, initialTab, onClose, onOpenClient, 
                 ))}
               </div>
             </div>
+            {deal.status === 'warehouse' && (
+              <label className="field">Дата поступления на склад
+                <input type="date" value={deal.warehouseAt ?? ''} onChange={(event) => patchDeal(deal.id, { warehouseAt: event.target.value || undefined })} />
+              </label>
+            )}
+            {deal.status === 'reclamation' && (
+              <label className="field span-2">Что переделываем, заменяем или перезаказываем
+                <textarea
+                  rows={4}
+                  value={deal.reclamationDetails ?? ''}
+                  placeholder="Опишите позиции и работы: фасад 600 мм — переделать; петли — перезаказать…"
+                  onChange={(event) => patchDeal(deal.id, { reclamationDetails: event.target.value || undefined })}
+                />
+                <small className="field-hint">Запишите все позиции и действия, чтобы рекламацию можно было контролировать по сделке.</small>
+              </label>
+            )}
             <label className="field">Сумма заказа, ₽
               {role.canSeeMoney ? (
                 <input

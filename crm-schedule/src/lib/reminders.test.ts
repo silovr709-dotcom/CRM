@@ -71,6 +71,7 @@ describe('смещения', () => {
     expect(OFFSET_PRESETS.some((preset) => preset.minutes > 0)).toBe(true);
     expect(OFFSET_PRESETS.some((preset) => preset.minutes < 0)).toBe(true);
     expect(OFFSET_PRESETS.some((preset) => preset.minutes === 0)).toBe(true);
+    expect([1, 2, 3, 10].every((minutes) => OFFSET_PRESETS.some((preset) => preset.minutes === minutes))).toBe(true);
   });
 
   it('момент собирается из даты и времени', () => {
@@ -706,6 +707,7 @@ describe('личные напоминания задач', () => {
   it('набор смещений для задачи без «после срока»', () => {
     expect(TASK_OFFSET_PRESETS.every((preset) => preset.minutes >= 0)).toBe(true);
     expect(TASK_OFFSET_PRESETS.some((preset) => preset.minutes === 0)).toBe(true);
+    expect([1, 2, 3, 10].every((minutes) => TASK_OFFSET_PRESETS.some((preset) => preset.minutes === minutes))).toBe(true);
   });
 
   it('настройки задачи по умолчанию разумны', () => {
