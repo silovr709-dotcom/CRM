@@ -474,6 +474,7 @@ export default function App() {
             onOpenDeal={(id) => { setInstallDay(null); openDeal(id); }}
             onEditSchedule={(id) => { setInstallDay(null); navigate({ view: 'crm', dealId: id, tab: 'schedule' }); }}
             onCreateInstall={(day) => setInstallDay(day ?? today)}
+            onOpenTask={(dealId) => dealId ? openDeal(dealId, 'tasks') : go('tasks')}
           />
         )}
 

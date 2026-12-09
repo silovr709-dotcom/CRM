@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calendarEvents, collectEvents, dealEvents, monthGrid, moveEvent, occurrenceDates, scheduleWarnings, teamLoad, weekGrid,
+  calendarEvents, collectEvents, dealEvents, monthGrid, moveEvent, occurrenceDates, scheduleWarnings, taskScheduleEvents, teamLoad, weekGrid,
 } from './schedule';
 import type { CalendarEvent } from '../types';
 import { makeDeal } from './testUtils';
@@ -29,6 +29,19 @@ describe('события графика', () => {
     });
     expect(dealEvents(deal).map((event) => event.kind)).toEqual(['measure', 'ready', 'delivery', 'install']);
     expect(collectEvents([deal])).toHaveLength(4);
+  });
+
+  it('показывает задачи со сроком и часами в рабочем графике', () => {
+    const deal = makeDeal({
+      id: 'deal-1',
+      tasks: [{ id: 'task-1', title: 'Собрать кухню', kind: 'other', dueAt: '2026-12-10', dueTimeStart: '10:00', dueTimeEnd: '15:00', assignee: 'Бригада 1', done: false, createdAt: '' }],
+    });
+    const events = taskScheduleEvents([deal], [], () => 'Иванов');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'task', date: '2026-12-10', timeStart: '10:00', timeEnd: '15:00',
+      dealId: 'deal-1', taskId: 'task-1', team: 'Бригада 1', status: 'planned',
+    });
   });
 
   it('сетка месяца начинается с понедельника и содержит 42 дня', () => {

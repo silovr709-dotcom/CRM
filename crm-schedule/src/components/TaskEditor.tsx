@@ -16,6 +16,8 @@ export interface TaskValues {
   title: string;
   kind: TaskKind;
   dueAt?: string;
+  dueTimeStart?: string;
+  dueTimeEnd?: string;
   assignee?: string;
   repeat?: TaskRepeat;
   comment?: string;
@@ -73,6 +75,8 @@ export default function TaskEditor({
     title: task?.title ?? '',
     kind: task?.kind ?? 'call',
     dueAt: task?.dueAt ?? '',
+    dueTimeStart: task?.dueTimeStart ?? '',
+    dueTimeEnd: task?.dueTimeEnd ?? '',
     assignee: task?.assignee ?? '',
     repeat: task?.repeat,
     comment: task?.comment ?? '',
@@ -115,10 +119,20 @@ export default function TaskEditor({
       setError('Выберите хотя бы один момент для напоминания');
       return;
     }
+    if (values.dueTimeEnd && !values.dueTimeStart) {
+      setError('Укажите время начала');
+      return;
+    }
+    if (values.dueTimeStart && values.dueTimeEnd && values.dueTimeEnd <= values.dueTimeStart) {
+      setError('Время окончания должно быть позже начала');
+      return;
+    }
     onSave({
       ...values,
       title,
       dueAt: values.dueAt || undefined,
+      dueTimeStart: values.dueAt ? values.dueTimeStart || undefined : undefined,
+      dueTimeEnd: values.dueAt ? values.dueTimeEnd || undefined : undefined,
       assignee: (values.assignee ?? '').trim() || undefined,
       repeat: values.repeat || undefined,
       comment: values.comment?.trim() || undefined,
@@ -210,11 +224,22 @@ export default function TaskEditor({
             <button
               type="button"
               className={`quick${values.dueAt ? '' : ' active'}`}
-              onClick={() => setValues({ ...values, dueAt: '' })}
+              onClick={() => setValues({ ...values, dueAt: '', dueTimeStart: '', dueTimeEnd: '' })}
             >
               без срока
             </button>
           </div>
+          {values.dueAt && (
+            <div className="task-time-range">
+              <label className="field">С
+                <input type="time" aria-label="Время начала задачи" value={values.dueTimeStart ?? ''} onChange={(event) => setValues({ ...values, dueTimeStart: event.target.value })} />
+              </label>
+              <label className="field">До
+                <input type="time" aria-label="Время окончания задачи" value={values.dueTimeEnd ?? ''} onChange={(event) => setValues({ ...values, dueTimeEnd: event.target.value })} />
+              </label>
+            </div>
+          )}
+          <small className="field-hint">Указанные часы автоматически появятся в рабочем графике.</small>
         </div>
 
         <label className="field">Исполнитель

@@ -204,6 +204,8 @@ function normalizeTask(raw: Partial<DealTask>): DealTask {
     dealTitle: typeof raw.dealTitle === 'string' ? raw.dealTitle : undefined,
     kind: (typeof raw.kind === 'string' ? raw.kind : 'other') as TaskKind,
     dueAt: raw.dueAt?.slice(0, 10),
+    dueTimeStart: raw.dueTimeStart,
+    dueTimeEnd: raw.dueTimeEnd,
     done: Boolean(raw.done),
     doneAt: raw.doneAt,
     assignee: raw.assignee,

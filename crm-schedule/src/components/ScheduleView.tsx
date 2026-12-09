@@ -10,7 +10,7 @@ import {
 } from '../lib/dates';
 import {
   collectEvents, eventsByDay, eventsOfDay, isWeekend, monthGrid, moveEvent,
-  scheduleKindMeta, scheduleStatusMeta, scheduleWarnings, SCHEDULE_KINDS, teamLoad,
+  scheduleKindMeta, scheduleStatusMeta, scheduleWarnings, SCHEDULE_KINDS, taskScheduleEvents, teamLoad,
   weekGrid, type ScheduleEvent, type ScheduleKind,
 } from '../lib/schedule';
 import { exportIcs } from '../lib/storage';
@@ -26,8 +26,9 @@ export default function ScheduleView(props: {
   onOpenDeal: (id: string) => void;
   onEditSchedule: (dealId: string) => void;
   onCreateInstall: (day?: string) => void;
+  onOpenTask: (dealId?: string) => void;
 }) {
-  const { data, deals, clientName, settings, updateDeal, notify, calendarEvents } = useApp();
+  const { data, deals, tasks: standaloneTasks, clientName, settings, updateDeal, notify, calendarEvents } = useApp();
   const today = todayISO();
   const [prefs, patchPrefs] = usePrefs('schedule', {
     // На телефоне сразу «Список дней»: календарь там тесный.
@@ -44,12 +45,19 @@ export default function ScheduleView(props: {
   const day = prefs.day || today;
 
   const allEvents = useMemo(
-    () => collectEvents(deals, (deal) => clientName(deal), calendarEvents),
-    [deals, clientName, calendarEvents],
+    () => [
+      ...collectEvents(deals, (deal) => clientName(deal), calendarEvents),
+      ...taskScheduleEvents(deals, standaloneTasks, (deal) => clientName(deal)),
+    ],
+    [deals, standaloneTasks, clientName, calendarEvents],
   );
 
   /** Клик по событию: свободное открывает свой редактор, событие сделки — карточку сделки. */
   const openEvent = (event: ScheduleEvent) => {
+    if (event.taskId) {
+      props.onOpenTask(event.dealId || undefined);
+      return;
+    }
     if (event.customId) {
       const item = calendarEvents.find((entry) => entry.id === event.customId);
       if (item) {
@@ -284,7 +292,7 @@ export default function ScheduleView(props: {
                             event={event}
                             dragging={drag?.id === event.dealId && drag?.label === event.kind}
                             onOpen={() => openEvent(event)}
-                            bind={() => (event.customId ? {} : bind({ id: event.dealId, kind: 'event', label: event.kind }))}
+                            bind={() => (event.customId || event.taskId ? {} : bind({ id: event.dealId, kind: 'event', label: event.kind }))}
                           />
                         ))}
                         {items.length > limit && <span className="cell-more">+{items.length - limit}</span>}
@@ -344,8 +352,8 @@ export default function ScheduleView(props: {
                         {event.note && <span className="muted small">{event.note}</span>}
                         <div className="day-event-actions">
                           {!event.customId && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
-                          <button type="button" className="link-btn" onClick={() => openEvent(event)}>править</button>
-                          {!event.customId && (
+                          <button type="button" className="link-btn" onClick={() => openEvent(event)}>{event.taskId ? 'к задаче' : 'править'}</button>
+                          {!event.customId && !event.taskId && (
                             <button type="button" className="link-btn" onClick={() => props.onOpenDeal(event.dealId)}>карточка →</button>
                           )}
                         </div>

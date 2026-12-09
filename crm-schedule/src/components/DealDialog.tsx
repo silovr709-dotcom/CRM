@@ -67,8 +67,8 @@ export default function DealDialog({ dealId, initialTab, onClose, onOpenClient, 
     const hidden = !role.canSeeMoney && (wanted === 'money' || wanted === 'docs');
     return hidden ? 'overview' : wanted;
   });
-  const [taskDraft, setTaskDraft] = useState<{ title: string; kind: TaskKind; dueAt: string; assignee: string; repeat: '' | TaskRepeat }>({
-    title: '', kind: 'call', dueAt: '', assignee: '', repeat: '',
+  const [taskDraft, setTaskDraft] = useState<{ title: string; kind: TaskKind; dueAt: string; dueTimeStart: string; dueTimeEnd: string; assignee: string; repeat: '' | TaskRepeat }>({
+    title: '', kind: 'call', dueAt: '', dueTimeStart: '', dueTimeEnd: '', assignee: '', repeat: '',
   });
   const [payDraft, setPayDraft] = useState<{ amount: string; at: string; kind: PaymentKind; comment: string }>({
     amount: '', at: todayISO(), kind: 'prepay', comment: '',
@@ -111,15 +111,25 @@ export default function DealDialog({ dealId, initialTab, onClose, onOpenClient, 
   const createTask = () => {
     const title = taskDraft.title.trim();
     if (!title) { notify('Введите текст задачи', 'error'); return; }
+    if (taskDraft.dueTimeEnd && !taskDraft.dueTimeStart) {
+      notify('Укажите время начала', 'error');
+      return;
+    }
+    if (taskDraft.dueTimeStart && taskDraft.dueTimeEnd && taskDraft.dueTimeEnd <= taskDraft.dueTimeStart) {
+      notify('Время окончания должно быть позже начала', 'error');
+      return;
+    }
     updateDeal(addTask(deal, {
       title,
       kind: taskDraft.kind,
       dueAt: taskDraft.dueAt || undefined,
+      dueTimeStart: taskDraft.dueAt ? taskDraft.dueTimeStart || undefined : undefined,
+      dueTimeEnd: taskDraft.dueAt ? taskDraft.dueTimeEnd || undefined : undefined,
       assignee: taskDraft.assignee || deal.manager,
       repeat: taskDraft.repeat || undefined,
       done: false,
     }));
-    setTaskDraft({ title: '', kind: 'call', dueAt: '', assignee: '', repeat: '' });
+    setTaskDraft({ title: '', kind: 'call', dueAt: '', dueTimeStart: '', dueTimeEnd: '', assignee: '', repeat: '' });
     notify('Задача добавлена');
   };
 
@@ -530,6 +540,10 @@ export default function DealDialog({ dealId, initialTab, onClose, onOpenClient, 
               {TASK_KINDS.map((kind) => <option key={kind.id} value={kind.id}>{kind.label}</option>)}
             </select>
             <input type="date" value={taskDraft.dueAt} onChange={(event) => setTaskDraft({ ...taskDraft, dueAt: event.target.value })} aria-label="Срок" />
+            <div className="task-time-range">
+              <input type="time" value={taskDraft.dueTimeStart} onChange={(event) => setTaskDraft({ ...taskDraft, dueTimeStart: event.target.value })} aria-label="Время начала задачи" />
+              <input type="time" value={taskDraft.dueTimeEnd} onChange={(event) => setTaskDraft({ ...taskDraft, dueTimeEnd: event.target.value })} aria-label="Время окончания задачи" />
+            </div>
             <select
               value={taskDraft.repeat}
               onChange={(event) => setTaskDraft({ ...taskDraft, repeat: event.target.value as '' | TaskRepeat })}

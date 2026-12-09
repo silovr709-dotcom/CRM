@@ -1,16 +1,17 @@
 // График монтажей: замеры, готовность на фабрике, доставки и монтажи по всем
 // заказам в одном календаре. Чистые функции — без React и хранилища.
 
-import type { CalendarEvent, Deal, DealSchedule, ScheduleStatus } from '../types';
+import type { CalendarEvent, Deal, DealSchedule, DealTask, ScheduleStatus } from '../types';
 import { addDays, isoDay, minutesOf, parseDay, timeRangesOverlap, todayISO } from './dates';
 
-export type ScheduleKind = 'measure' | 'ready' | 'delivery' | 'install' | 'custom';
+export type ScheduleKind = 'measure' | 'ready' | 'delivery' | 'install' | 'task' | 'custom';
 
 export const SCHEDULE_KINDS: Array<{ id: ScheduleKind; label: string; short: string; color: string }> = [
   { id: 'measure', label: 'Замер', short: 'З', color: 'blue' },
   { id: 'ready', label: 'Готовность на фабрике', short: 'Ф', color: 'violet' },
   { id: 'delivery', label: 'Доставка', short: 'Д', color: 'teal' },
   { id: 'install', label: 'Монтаж', short: 'М', color: 'orange' },
+  { id: 'task', label: 'Задача', short: 'З', color: 'blue' },
   { id: 'custom', label: 'Событие', short: 'С', color: 'green' },
 ];
 
@@ -51,6 +52,8 @@ export interface ScheduleEvent {
   amount: number;
   /** Свободное событие графика (kind === 'custom'): id записи CalendarEvent. */
   customId?: string;
+  /** Задача из CRM: id для перехода к её карточке. */
+  taskId?: string;
   /** Вид свободного события свободным текстом: «встреча», «выходной». */
   category?: string;
 }
@@ -155,6 +158,54 @@ export function calendarEvents(items: CalendarEvent[]): ScheduleEvent[] {
         });
       }
     }
+  }
+  return events;
+}
+
+/** Задачи со сроком отображаются в том же рабочем календаре, что и монтажи. */
+export function taskScheduleEvents(
+  deals: Deal[],
+  standaloneTasks: DealTask[] = [],
+  clientName: (deal: Deal) => string = () => 'Без клиента',
+): ScheduleEvent[] {
+  const events: ScheduleEvent[] = [];
+  for (const deal of deals) {
+    for (const task of deal.tasks ?? []) {
+      if (!task.dueAt) continue;
+      events.push({
+        id: `task-${task.id}`,
+        taskId: task.id,
+        dealId: deal.id,
+        dealTitle: task.title,
+        client: clientName(deal),
+        kind: 'task',
+        date: task.dueAt,
+        timeStart: task.dueTimeStart,
+        timeEnd: task.dueTimeEnd,
+        team: task.assignee,
+        note: task.comment,
+        status: task.done ? 'done' : 'planned',
+        amount: 0,
+      });
+    }
+  }
+  for (const task of standaloneTasks) {
+    if (!task.dueAt) continue;
+    events.push({
+      id: `task-${task.id}`,
+      taskId: task.id,
+      dealId: '',
+      dealTitle: task.title,
+      client: 'Самостоятельная задача',
+      kind: 'task',
+      date: task.dueAt,
+      timeStart: task.dueTimeStart,
+      timeEnd: task.dueTimeEnd,
+      team: task.assignee,
+      note: task.comment,
+      status: task.done ? 'done' : 'planned',
+      amount: 0,
+    });
   }
   return events;
 }

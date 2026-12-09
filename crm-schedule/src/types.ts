@@ -76,6 +76,9 @@ export interface DealTask {
   kind: TaskKind;
   /** Срок YYYY-MM-DD. Пусто — «когда-нибудь». */
   dueAt?: string;
+  /** Время начала и окончания задачи в рабочем графике (HH:MM). */
+  dueTimeStart?: string;
+  dueTimeEnd?: string;
   done?: boolean;
   doneAt?: string;
   assignee?: string;
