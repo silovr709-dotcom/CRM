@@ -145,7 +145,7 @@ describe('сбор моментов', () => {
       nextContactAt: '2026-10-30',
       tasks: [{ id: 't1', title: 'Позвонить', kind: 'call', dueAt: '2026-10-30', createdAt: '' }],
     });
-    expect(collectMoments([closed], { clientName })).toHaveLength(0);
+    expect(collectMoments([closed], { clientName }).map((moment) => moment.source)).toEqual(['task']);
   });
 
   it('задачи и следующий контакт тоже дают моменты', () => {
@@ -155,6 +155,15 @@ describe('сбор моментов', () => {
     });
     const moments = collectMoments([deal], { clientName });
     expect(moments.map((moment) => moment.source).sort()).toEqual(['contact', 'task']);
+  });
+
+  it('использует часы из диапазона задачи как время срока напоминания', () => {
+    const deal = makeDeal({
+      tasks: [{ id: 't-time', title: 'Сборка', kind: 'other', dueAt: '2026-10-28', dueTimeStart: '10:00', dueTimeEnd: '15:00', createdAt: '' }],
+    });
+    const moment = collectMoments([deal], { clientName }).find((item) => item.taskId === 't-time');
+    expect(moment?.at.getHours()).toBe(10);
+    expect(moment?.at.getMinutes()).toBe(0);
   });
 
   it('остаток к оплате появляется только если есть долг и монтаж', () => {

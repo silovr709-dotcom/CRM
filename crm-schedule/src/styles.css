@@ -2535,3 +2535,16 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .slice-table { font-size: 12px; }
   .slice-table th, .slice-table td { padding-right: 6px; }
 }
+
+/* Task appointments can carry a time window into the shared work calendar. */
+.task-time-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.task-form .task-time-range { display: flex; gap: 4px; min-width: 0; }
+.task-form .task-time-range input { width: 88px; min-width: 0; }
+@media (max-width: 760px) {
+  .task-form .task-time-range { grid-column: span 2; }
+}

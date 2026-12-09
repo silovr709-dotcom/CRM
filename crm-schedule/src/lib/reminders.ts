@@ -330,24 +330,24 @@ export function collectMoments(
       });
     }
 
-    if (!closed) {
-      for (const task of deal.tasks ?? []) {
-        if (task.done || !task.dueAt) continue;
-        moments.push({
-          key: `task:${deal.id}:${task.id}:${task.dueAt}`,
-          source: 'task',
-          dealId: deal.id,
-          title: task.title,
-          detail: [client, deal.title, task.assignee].filter(Boolean).join(' · '),
-          // Своё время дня задачи важнее правила, правило — важнее значения по умолчанию.
-          at: momentAt(task.dueAt, undefined, task.reminder?.atTime ?? ruleTime('task', '09:00')),
-          client,
-          address: deal.schedule?.address,
-          taskId: task.id,
-          taskReminder: task.reminder,
-        });
-      }
+    // Closed deals may still have after-sale/reclamation tasks; keep their reminders active.
+    for (const task of deal.tasks ?? []) {
+      if (task.done || !task.dueAt) continue;
+      moments.push({
+        key: `task:${deal.id}:${task.id}:${task.dueAt}`,
+        source: 'task',
+        dealId: deal.id,
+        title: task.title,
+        detail: [client, deal.title, task.assignee].filter(Boolean).join(' · '),
+        at: momentAt(task.dueAt, task.dueTimeStart, task.reminder?.atTime ?? ruleTime('task', '09:00')),
+        client,
+        address: deal.schedule?.address,
+        taskId: task.id,
+        taskReminder: task.reminder,
+      });
+    }
 
+    if (!closed) {
       if (deal.nextContactAt) {
         moments.push({
           key: `contact:${deal.id}:${deal.nextContactAt}`,
@@ -407,7 +407,7 @@ export function collectMoments(
       source: 'task',
       title: task.title,
       detail: [task.assignee, task.comment].filter(Boolean).join(' · '),
-      at: momentAt(task.dueAt, undefined, task.reminder?.atTime ?? ruleTime('task', '09:00')),
+      at: momentAt(task.dueAt, task.dueTimeStart, task.reminder?.atTime ?? ruleTime('task', '09:00')),
       taskId: task.id,
       taskReminder: task.reminder,
     });

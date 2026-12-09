@@ -219,7 +219,7 @@ export default function TasksView(props: { onOpenDeal: (id: string) => void }) {
                           </span>
                         </span>
                         <span className={`task-due tone-${tone}`}>
-                          {task.dueAt ? <>{fmtDate(task.dueAt)}<small>{relativeDay(task.dueAt, today)}</small></> : 'без срока'}
+                          {task.dueAt ? <>{fmtDate(task.dueAt)}{task.dueTimeStart && <small>{task.dueTimeStart}{task.dueTimeEnd ? `–${task.dueTimeEnd}` : ''}</small>}<small>{relativeDay(task.dueAt, today)}</small></> : 'без срока'}
                         </span>
                         <span className="task-postpone">
                           <button
@@ -270,7 +270,7 @@ export default function TasksView(props: { onOpenDeal: (id: string) => void }) {
                     <button type="button" className="task-title-btn" onClick={() => setEditor({ dealId: deal?.id, task })}>{task.title}</button>
                     <span>{deal ? (<><button type="button" className="link-btn" onClick={() => props.onOpenDeal(deal.id)}>{clientName(deal)}</button> · {deal.title}</>) : 'без сделки'}</span>
                   </span>
-                  <span className="task-due">{task.dueAt ? fmtDate(task.dueAt) : '—'}</span>
+                  <span className="task-due">{task.dueAt ? `${fmtDate(task.dueAt)}${task.dueTimeStart ? ` · ${task.dueTimeStart}${task.dueTimeEnd ? `–${task.dueTimeEnd}` : ''}` : ''}` : '—'}</span>
                 </li>
               ))}
             </ul>
@@ -307,17 +307,17 @@ export default function TasksView(props: { onOpenDeal: (id: string) => void }) {
       {editor && (
         <TaskEditor
           task={editor.task}
-          deals={deals.filter((deal) => deal.status !== 'delivered' && deal.status !== 'rejected')}
+          deals={deals}
           dealId={editor.dealId}
           onClose={() => setEditor(null)}
           onSave={(values, dealId) => {
             if (!dealId) {
               // самостоятельная задача
               if (editor.task) {
-                updateStandaloneTask({ ...editor.task, ...values, title: values.title, kind: values.kind, dueAt: values.dueAt, assignee: values.assignee, repeat: values.repeat, comment: values.comment, done: values.done, reminder: values.reminder });
+                updateStandaloneTask({ ...editor.task, ...values, title: values.title, kind: values.kind, dueAt: values.dueAt, dueTimeStart: values.dueTimeStart, dueTimeEnd: values.dueTimeEnd, assignee: values.assignee, repeat: values.repeat, comment: values.comment, done: values.done, reminder: values.reminder });
                 notify('Задача сохранена');
               } else {
-                addStandaloneTask({ id: '', title: values.title, kind: values.kind, dueAt: values.dueAt, assignee: values.assignee, repeat: values.repeat, comment: values.comment, done: values.done, reminder: values.reminder, createdAt: '' } as DealTask);
+                addStandaloneTask({ id: '', title: values.title, kind: values.kind, dueAt: values.dueAt, dueTimeStart: values.dueTimeStart, dueTimeEnd: values.dueTimeEnd, assignee: values.assignee, repeat: values.repeat, comment: values.comment, done: values.done, reminder: values.reminder, createdAt: '' } as DealTask);
                 notify('Задача добавлена');
               }
               setEditor(null);

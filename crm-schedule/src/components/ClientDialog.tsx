@@ -90,8 +90,8 @@ export default function ClientDialog({ clientId, onClose, onOpenDeal, onNewDeal 
   const clientTasks = useMemo(() => allTasks(clientDeals, today), [clientDeals, today]);
   const openClientTasks = clientTasks.filter(({ task }) => !task.done);
   const doneClientTasks = clientTasks.filter(({ task }) => task.done);
-  const activeDeals = clientDeals.filter((deal) => !isClosedStatus(deal.status));
-  const taskDeals = activeDeals.length > 0 ? activeDeals : clientDeals;
+  // Tasks can still belong to completed/issued deals (e.g. after-sale service).
+  const taskDeals = clientDeals;
 
   const duplicates = useMemo(() => {
     if (isNew) return [];
