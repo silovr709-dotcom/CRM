@@ -194,6 +194,8 @@ describe('даты и статусы для клиента', () => {
   it('у каждого этапа есть понятный клиенту текст', () => {
     expect(STATUS_TEXT.production).toBe('Изготовление');
     expect(Object.values(STATUS_TEXT).every((text) => text.length > 5)).toBe(true);
-    expect(Object.keys(STATUS_TEXT)).toHaveLength(11);
+    expect(Object.keys(STATUS_TEXT)).toHaveLength(13);
+    expect(STATUS_TEXT.warehouse).toMatch(/склад/);
+    expect(STATUS_TEXT.reclamation).toMatch(/рекламац/);
   });
 });

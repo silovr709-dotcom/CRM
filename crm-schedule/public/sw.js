@@ -147,6 +147,12 @@ self.addEventListener('push', (event) => {
     const notifications = items.length > 0
       ? items
       : [{ title: 'CRM', body: 'Новое уведомление', tag: 'crm', dealId: '' }];
+    // An open CRM tab handles due reminders itself (toast/notification center).
+    // Avoid a second system alert on top of the foreground UI.
+    try {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (clients.some((client) => client.visibilityState === 'visible')) return;
+    } catch { /* if visibility cannot be checked, show the push as usual */ }
     await Promise.all(notifications.map((item) => self.registration.showNotification(item.title || 'CRM', {
       body: item.body || '',
       tag: item.tag || 'crm',

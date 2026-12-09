@@ -63,7 +63,9 @@ describe('сортировка и сводка', () => {
   });
 
   it('воронка содержит пять этапов и суммы', () => {
-    expect(CRM_STAGES).toHaveLength(5);
+    expect(CRM_STAGES).toHaveLength(7);
+    expect(CRM_STAGES.map((stage) => stage.id)).toContain('warehouse');
+    expect(CRM_STAGES.map((stage) => stage.id)).toContain('reclamation');
     const stages = summarizeStages([
       row({ status: 'draft', total: 100 }),
       row({ status: 'offerSent', total: 200 }),

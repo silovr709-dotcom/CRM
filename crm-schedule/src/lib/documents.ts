@@ -291,6 +291,8 @@ export const STATUS_TEXT: Record<DealStatus, string> = {
   factorySent: 'Заказ передан на фабрику',
   production: 'Изготовление',
   ready: 'Готово, ждём доставку',
+  warehouse: 'Заказ поступил на склад',
+  reclamation: 'Ведётся работа по рекламации',
   delivered: 'Доставлено',
   rejected: 'Заказ закрыт',
 };

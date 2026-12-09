@@ -73,9 +73,8 @@ export default function ReminderSettings() {
   };
 
   const addCustomOffset = (rule: ReminderRule, value: string) => {
-    const hours = Number(value.replace(',', '.'));
-    if (!Number.isFinite(hours) || hours === 0) return;
-    const minutes = Math.round(hours * 60);
+    const minutes = Number(value);
+    if (!Number.isFinite(minutes) || !Number.isInteger(minutes) || minutes === 0) return;
     if (rule.offsets.includes(minutes)) return;
     patchRule(rule.id, { offsets: [...rule.offsets, minutes].sort((left, right) => right - left).slice(0, 8) });
   };
@@ -452,8 +451,8 @@ export default function ReminderSettings() {
                       {customOpen === rule.id ? (
                         <input
                           type="number"
-                          placeholder="часов до срока"
-                          step="0.5"
+                          placeholder="минут до срока"
+                          step="1"
                           autoFocus
                           onBlur={(event) => { addCustomOffset(rule, event.target.value); setCustomOpen(''); }}
                           onKeyDown={(event) => {

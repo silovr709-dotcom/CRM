@@ -84,6 +84,15 @@ export default function TaskEditor({
     task?.reminder ? (task.reminder.enabled ? 'custom' : 'off') : 'inherit',
   );
   const [reminder, setReminder] = useState<TaskReminder>(task?.reminder ?? defaultTaskReminder());
+  const [customReminderMinutes, setCustomReminderMinutes] = useState('');
+  const addCustomReminder = () => {
+    const minutes = Number(customReminderMinutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 525600) return;
+    if (!reminder.offsets.includes(minutes)) {
+      setReminder({ ...reminder, offsets: [...reminder.offsets, minutes].sort((left, right) => right - left) });
+    }
+    setCustomReminderMinutes('');
+  };
 
   const assignees = Array.from(new Set([
     ...settings.managers,
@@ -291,6 +300,21 @@ export default function TaskEditor({
                       </button>
                     );
                   })}
+                </div>
+                <div className="quick-row" style={{ alignItems: 'center', marginTop: 6 }}>
+                  <label className="field-label" htmlFor="custom-reminder-minutes">Свое смещение, минут до срока</label>
+                  <input
+                    id="custom-reminder-minutes"
+                    type="number"
+                    min="1"
+                    max="525600"
+                    step="1"
+                    value={customReminderMinutes}
+                    placeholder="например, 7"
+                    onChange={(event) => setCustomReminderMinutes(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCustomReminder(); } }}
+                  />
+                  <button type="button" className="quick" onClick={addCustomReminder}>Добавить</button>
                 </div>
                 {reminder.offsets.length === 0 && (
                   <small className="field-hint">Пока ничего не выбрано — напоминать не о чем.</small>
