@@ -12,6 +12,7 @@ import { cancelLocalReminder, readLocalSchedule, syncLocalReminderSchedule, wasS
 import { isClosedStatus } from './crm';
 import { taskStats } from './crmTasks';
 import { todayISO } from './dates';
+import { loadServerSession, serverPushSchedule } from './server';
 
 const POLL_MS = 30_000;
 const MAX_ACTIVE = 25;
@@ -49,6 +50,8 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
   const baselineIdsRef = useRef<Set<string> | null>(null);
   const deliveredRef = useRef<Set<string> | null>(null);
   const handlersRef = useRef(handlers);
+  const remoteScheduleFingerprintRef = useRef('');
+  const remoteScheduleBusyRef = useRef(false);
   handlersRef.current = handlers;
 
   const deliveredKey = 'crm-schedule.auto-notify.v1';
@@ -117,6 +120,31 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
       });
 
       setUpcoming(result.upcoming);
+
+      const session = server?.user ? loadServerSession() : null;
+      const plannedForServer = settings.notifications === false
+        ? []
+        : [...result.upcoming, ...result.waiting]
+          .filter((reminder) => reminder.channels.includes('browser'))
+          .map((reminder) => ({
+            id: reminder.id,
+            notifyAt: reminder.notifyAt,
+            title: reminder.title,
+            body: reminder.detail || reminder.ruleLabel,
+            dealId: reminder.dealId,
+          }));
+      if (!session?.token) {
+        remoteScheduleFingerprintRef.current = '';
+      } else if (!remoteScheduleBusyRef.current) {
+        const fingerprint = `${session.user.id}:${JSON.stringify(plannedForServer)}`;
+        if (fingerprint !== remoteScheduleFingerprintRef.current) {
+          remoteScheduleBusyRef.current = true;
+          void serverPushSchedule(session.token, plannedForServer)
+            .then(() => { remoteScheduleFingerprintRef.current = fingerprint; })
+            .catch(() => { /* следующая проверка повторит отправку расписания */ })
+            .finally(() => { remoteScheduleBusyRef.current = false; });
+        }
+      }
 
       // Общий выключатель: настройки сохраняются, но ничего не приходит.
       if (settings.notifications === false) {
@@ -242,7 +270,7 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
     } finally {
       busy.current = false;
     }
-  }, [calendarEvents, clientName, deals, digestSummary, notify, rules, settings]);
+  }, [calendarEvents, clientName, deals, digestSummary, notify, role, rules, server, settings, tasks, userName]);
 
   useEffect(() => {
     tick();
@@ -262,21 +290,24 @@ export function useReminders(handlers: ReminderHandlers = {}): ReminderApi {
     void cancelLocalReminder(id);
     setActive((current) => current.filter((item) => item.id !== id));
     setWaiting((current) => current.filter((item) => item.id !== id));
-  }, []);
+    tick();
+  }, [tick]);
 
   const dismiss = useCallback((id: string) => {
     markSentMap([id]);
     void cancelLocalReminder(id);
     setActive((current) => current.filter((item) => item.id !== id));
     setWaiting((current) => current.filter((item) => item.id !== id));
-  }, []);
+    tick();
+  }, [tick]);
 
   const dismissAll = useCallback(() => {
     markSentMap(active.map((item) => item.id));
     for (const item of active) void cancelLocalReminder(item.id);
     setActive([]);
     setWaiting([]);
-  }, [active]);
+    tick();
+  }, [active, tick]);
 
   const resetHistory = useCallback(() => {
     clearSent();

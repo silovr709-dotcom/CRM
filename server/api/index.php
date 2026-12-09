@@ -311,6 +311,9 @@ function base64UrlDecode(string $data): string
 function pushVapidPath(): string { return dataDir() . '/push-vapid.json'; }
 function pushSubscriptionsPath(): string { return dataDir() . '/push-subscriptions.json'; }
 function pushInboxPath(): string { return dataDir() . '/push-inbox.json'; }
+function pushJobsPath(): string { return dataDir() . '/push-jobs.json'; }
+function pushJobsLockPath(): string { return dataDir() . '/push-jobs.lock'; }
+function pushCronTokenPath(): string { return dataDir() . '/push-cron-token'; }
 
 function readJsonFile(string $path): array
 {
@@ -332,6 +335,26 @@ function writeJsonFile(string $path, array $data): void
     fflush($handle);
     flock($handle, LOCK_UN);
     fclose($handle);
+}
+
+function withPushJobs(callable $callback)
+{
+    $lock = fopen(pushJobsLockPath(), 'c+');
+    if ($lock === false) out(['ok' => false, 'error' => 'storage', 'message' => 'Не удалось открыть очередь уведомлений'], 500);
+    flock($lock, LOCK_EX);
+    $jobs = readJsonFile(pushJobsPath());
+    $result = $callback($jobs);
+    $tmp = pushJobsPath() . '.tmp';
+    $json = json_encode($jobs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents($tmp, $json, LOCK_EX) === false || !rename($tmp, pushJobsPath())) {
+        @unlink($tmp);
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        out(['ok' => false, 'error' => 'storage', 'message' => 'Не удалось сохранить очередь уведомлений'], 500);
+    }
+    flock($lock, LOCK_UN);
+    fclose($lock);
+    return $result;
 }
 
 function loadOrCreateVapid(): array
@@ -926,6 +949,139 @@ if ($action === 'push_notify' && $method === 'POST') {
     }
     writeJsonFile(pushInboxPath(), $inbox);
     out(['ok' => true, 'sent' => $sent]);
+}
+
+if ($action === 'push_schedule' && $method === 'POST') {
+    $state = withState(function (array $state) { return [$state, false]; });
+    $user = requireUser($state);
+    $input = body();
+    $items = is_array($input['items'] ?? null) ? array_slice($input['items'], 0, 100) : [];
+    $now = time();
+    $normalized = [];
+    foreach ($items as $item) {
+        if (!is_array($item)) continue;
+        $id = trim((string)($item['id'] ?? ''));
+        $at = strtotime((string)($item['notifyAt'] ?? ''));
+        if ($id === '' || $at === false || $at <= $now || $at > $now + 90 * 86400) continue;
+        $normalized[$user['id'] . '|' . $id] = [
+            'id' => $id,
+            'userId' => $user['id'],
+            'notifyAt' => $at,
+            'title' => mb_substr(trim((string)($item['title'] ?? 'Напоминание CRM')), 0, 140),
+            'body' => mb_substr(trim((string)($item['body'] ?? '')), 0, 600),
+            'dealId' => trim((string)($item['dealId'] ?? '')),
+            'tag' => 'reminder-' . substr(hash('sha256', $user['id'] . '|' . $id), 0, 32),
+            'sentEndpoints' => [],
+        ];
+    }
+    $count = withPushJobs(function (&$jobs) use ($user, $normalized) {
+        $kept = [];
+        foreach ($jobs as $job) {
+            if (($job['userId'] ?? '') !== $user['id']) $kept[] = $job;
+        }
+        foreach ($normalized as $newJob) $kept[] = $newJob;
+        $jobs = $kept;
+        return count($normalized);
+    });
+    out(['ok' => true, 'scheduled' => $count]);
+}
+
+if ($action === 'push_cron_token' && $method === 'POST') {
+    $state = withState(function (array $state) { return [$state, false]; });
+    requireOwner($state);
+    $path = pushCronTokenPath();
+    $token = is_file($path) ? trim((string)@file_get_contents($path)) : '';
+    if (strlen($token) < 40) {
+        $token = bin2hex(random_bytes(32));
+        if (file_put_contents($path, $token, LOCK_EX) === false) out(['ok' => false, 'error' => 'storage', 'message' => 'Не удалось сохранить ключ планировщика'], 500);
+        @chmod($path, 0600);
+    }
+    out(['ok' => true, 'token' => $token]);
+}
+
+if ($action === 'push_dispatch' && $method === 'POST') {
+    $expected = is_file(pushCronTokenPath()) ? trim((string)@file_get_contents(pushCronTokenPath())) : '';
+    $provided = trim((string)($_SERVER['HTTP_X_CRON_TOKEN'] ?? ''));
+    if ($expected === '' || $provided === '' || !hash_equals($expected, $provided)) {
+        out(['ok' => false, 'error' => 'unauthorized'], 401);
+    }
+    $now = time();
+    $subs = readJsonFile(pushSubscriptionsPath());
+    $inbox = readJsonFile(pushInboxPath());
+    $vapid = loadOrCreateVapid();
+    $stats = withPushJobs(function (&$jobs) use ($now, $subs, &$inbox, $vapid) {
+        $sent = 0;
+        $due = 0;
+        $kept = [];
+        foreach ($jobs as $job) {
+            if (!is_array($job) || !isset($job['userId'], $job['notifyAt'])) continue;
+            if ((int)$job['notifyAt'] > $now) { $kept[] = $job; continue; }
+            if ((int)$job['notifyAt'] < $now - 7 * 86400) continue;
+            $due++;
+            $targets = array_values(array_filter($subs, fn($sub) => ($sub['userId'] ?? '') === $job['userId']));
+            if (!$targets) { $kept[] = $job; continue; }
+            $sentEndpoints = is_array($job['sentEndpoints'] ?? null) ? $job['sentEndpoints'] : [];
+            foreach ($targets as $sub) {
+                $endpoint = (string)($sub['endpoint'] ?? '');
+                if ($endpoint === '' || in_array($endpoint, $sentEndpoints, true)) continue;
+                $inbox[] = [
+                    'endpoint' => $endpoint,
+                    'title' => $job['title'] ?? 'Напоминание CRM',
+                    'body' => $job['body'] ?? '',
+                    'dealId' => $job['dealId'] ?? '',
+                    'tag' => $job['tag'] ?? 'crm-reminder',
+                    'createdAt' => date('c'),
+                ];
+                writeJsonFile(pushInboxPath(), $inbox);
+                if (sendWebPushEmpty($endpoint, $vapid)) {
+                    $sentEndpoints[] = $endpoint;
+                    $sent++;
+                } else {
+                    $inbox = array_values(array_filter($inbox, fn($item) => !(($item['endpoint'] ?? '') === $endpoint && ($item['tag'] ?? '') === ($job['tag'] ?? ''))));
+                    writeJsonFile(pushInboxPath(), $inbox);
+                }
+            }
+            $job['sentEndpoints'] = $sentEndpoints;
+            $targetEndpoints = array_values(array_filter(array_map(fn($sub) => (string)($sub['endpoint'] ?? ''), $targets)));
+            if (count(array_intersect($targetEndpoints, $sentEndpoints)) < count($targetEndpoints)) $kept[] = $job;
+        }
+        $jobs = $kept;
+        return ['due' => $due, 'sent' => $sent];
+    });
+    out(['ok' => true] + $stats);
+}
+
+if ($action === 'push_test' && $method === 'POST') {
+    $state = withState(function (array $state) { return [$state, false]; });
+    $user = requireUser($state);
+    $input = body();
+    $endpoint = trim((string)($input['endpoint'] ?? ''));
+    if ($endpoint === '') out(['ok' => false, 'error' => 'bad_request', 'message' => 'Не указано устройство'], 400);
+
+    $subs = readJsonFile(pushSubscriptionsPath());
+    $owned = false;
+    foreach ($subs as $sub) {
+        if (($sub['endpoint'] ?? '') === $endpoint && ($sub['userId'] ?? '') === $user['id']) {
+            $owned = true;
+            break;
+        }
+    }
+    if (!$owned) out(['ok' => false, 'error' => 'subscription_not_found', 'message' => 'Подписка устройства не найдена. Включите push ещё раз.'], 404);
+
+    $inbox = readJsonFile(pushInboxPath());
+    $inbox[] = [
+        'endpoint' => $endpoint,
+        'title' => 'Проверка push CRM',
+        'body' => 'Сервер доставил тестовое уведомление на это устройство.',
+        'dealId' => '',
+        'tag' => 'crm-push-test-' . bin2hex(random_bytes(4)),
+        'createdAt' => date('c'),
+    ];
+    writeJsonFile(pushInboxPath(), $inbox);
+    if (!sendWebPushEmpty($endpoint, loadOrCreateVapid())) {
+        out(['ok' => false, 'error' => 'push_delivery_failed', 'message' => 'Сервер не смог отправить сигнал push-провайдеру'], 502);
+    }
+    out(['ok' => true]);
 }
 
 if ($action === 'push_inbox' && $method === 'GET') {

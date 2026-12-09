@@ -92,5 +92,15 @@ jobs:
           local-dir: ./deploy/
           # Данные сервера (пользователи, сессии, база) деплой не затирает.
           exclude: |
-            **/api/data/state.json
-            api/data/state.json
+            # Runtime state must survive deployments: database, push subscriptions,
+            # VAPID/private keys, scheduled jobs and lock/temp files.
+            **/api/data/*.json
+            api/data/*.json
+            **/api/data/*.lock
+            api/data/*.lock
+            **/api/data/*.tmp
+            api/data/*.tmp
+            **/api/data/push-cron-token
+            api/data/push-cron-token
+            **/api/data/files/**
+            api/data/files/**
