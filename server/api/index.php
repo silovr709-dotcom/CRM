@@ -424,32 +424,68 @@ function vapidJwt(string $audience, array $vapid): string
     return base64UrlEncode($raw);
 }
 
-function sendWebPushEmpty(string $endpoint, array $vapid): bool
+function sendWebPushEmpty(string $endpoint, array $vapid, ?array &$diagnostic = null): bool
 {
+    $diagnostic = ['stage' => 'endpoint', 'httpStatus' => 0, 'message' => ''];
     $parts = parse_url($endpoint);
-    $audience = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
+    if (!is_array($parts) || empty($parts['host']) || !in_array(($parts['scheme'] ?? ''), ['https'], true)) {
+        $diagnostic['message'] = 'Некорректный HTTPS endpoint push-подписки';
+        return false;
+    }
+    $audience = $parts['scheme'] . '://' . $parts['host'];
     if (isset($parts['port'])) $audience .= ':' . $parts['port'];
+    $diagnostic['stage'] = 'vapid';
     $jwt = vapidJwt($audience, $vapid);
-    if ($jwt === '') return false;
+    if ($jwt === '') {
+        $diagnostic['message'] = 'Сервер не смог создать VAPID-подпись (проверьте PHP OpenSSL и сохранённый VAPID-ключ)';
+        return false;
+    }
     $headers = [
         'Authorization: vapid t=' . $jwt . ', k=' . $vapid['publicKey'],
         'TTL: 86400',
         'Urgency: normal',
     ];
+    $diagnostic['stage'] = 'network';
     if (function_exists('curl_init')) {
         $ch = curl_init($endpoint);
+        if ($ch === false) {
+            $diagnostic['message'] = 'PHP cURL не смог создать запрос';
+            return false;
+        }
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_exec($ch);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 7);
+        $response = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
         curl_close($ch);
-        return $code >= 200 && $code < 300;
+        $diagnostic['httpStatus'] = $code;
+        $responseText = is_string($response) ? trim($response) : '';
+        if ($code >= 200 && $code < 300) return true;
+        if ($code === 0) {
+            $diagnostic['message'] = $curlError !== '' ? 'Сбой исходящего соединения: ' . $curlError : 'Нет HTTP-ответа от push-провайдера';
+        } else {
+            $diagnostic['message'] = 'Push-провайдер вернул HTTP ' . $code . ($responseText !== '' ? ': ' . mb_substr($responseText, 0, 240) : '');
+        }
+        return false;
     }
-    $context = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers) . "\r\n", 'timeout' => 10]]);
-    $result = @file_get_contents($endpoint, false, $context);
-    return $result !== false;
+    $context = stream_context_create(['http' => [
+        'method' => 'POST',
+        'header' => implode("\r\n", $headers) . "\r\n",
+        'timeout' => 10,
+        'ignore_errors' => true,
+    ]]);
+    $response = @file_get_contents($endpoint, false, $context);
+    $statusLine = $http_response_header[0] ?? '';
+    if (preg_match('/\s([0-9]{3})\s/', $statusLine, $match)) $diagnostic['httpStatus'] = (int)$match[1];
+    $responseText = is_string($response) ? trim($response) : '';
+    if ($diagnostic['httpStatus'] >= 200 && $diagnostic['httpStatus'] < 300) return true;
+    $diagnostic['message'] = $diagnostic['httpStatus'] > 0
+        ? 'Push-провайдер вернул HTTP ' . $diagnostic['httpStatus'] . ($responseText !== '' ? ': ' . mb_substr($responseText, 0, 240) : '')
+        : 'PHP не смог подключиться к push-провайдеру: проверьте исходящий HTTPS и allow_url_fopen';
+    return false;
 }
 
 $action = (string)($_GET['action'] ?? 'health');
@@ -1069,17 +1105,29 @@ if ($action === 'push_test' && $method === 'POST') {
     if (!$owned) out(['ok' => false, 'error' => 'subscription_not_found', 'message' => 'Подписка устройства не найдена. Включите push ещё раз.'], 404);
 
     $inbox = readJsonFile(pushInboxPath());
+    $testTag = 'crm-push-test-' . bin2hex(random_bytes(4));
     $inbox[] = [
         'endpoint' => $endpoint,
         'title' => 'Проверка push CRM',
         'body' => 'Сервер доставил тестовое уведомление на это устройство.',
         'dealId' => '',
-        'tag' => 'crm-push-test-' . bin2hex(random_bytes(4)),
+        'tag' => $testTag,
         'createdAt' => date('c'),
     ];
     writeJsonFile(pushInboxPath(), $inbox);
-    if (!sendWebPushEmpty($endpoint, loadOrCreateVapid())) {
-        out(['ok' => false, 'error' => 'push_delivery_failed', 'message' => 'Сервер не смог отправить сигнал push-провайдеру'], 502);
+    $diagnostic = [];
+    if (!sendWebPushEmpty($endpoint, loadOrCreateVapid(), $diagnostic)) {
+        $inbox = array_values(array_filter($inbox, fn($item) => !(($item['endpoint'] ?? '') === $endpoint && ($item['tag'] ?? '') === $testTag)));
+        writeJsonFile(pushInboxPath(), $inbox);
+        $status = (int)($diagnostic['httpStatus'] ?? 0);
+        $detail = trim((string)($diagnostic['message'] ?? ''));
+        out([
+            'ok' => false,
+            'error' => 'push_delivery_failed',
+            'message' => $detail !== '' ? $detail : 'Сервер не смог отправить сигнал push-провайдеру',
+            'stage' => (string)($diagnostic['stage'] ?? 'unknown'),
+            'providerStatus' => $status,
+        ], 502);
     }
     out(['ok' => true]);
 }
