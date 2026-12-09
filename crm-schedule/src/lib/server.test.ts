@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   loadServerRemoved, loadServerSession, saveServerRemoved, saveServerSession,
-  serverHealth, serverLogin, serverPull, serverPush,
+  serverHealth, serverLogin, serverPull, serverPush, serverPushCronToken,
 } from './server';
 import { emptyRemoved, type SyncEnvelope } from './sync';
 import { emptyData } from './storage';
@@ -73,6 +73,16 @@ describe('свой сервер: сессия', () => {
       401,
     )));
     await expect(serverLogin({ login: 'irina', password: 'bad' })).rejects.toThrow('не подошли');
+  });
+});
+
+describe('свой сервер: планировщик push', () => {
+  it('передаёт явный запрос на ротацию cron-ключа', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ ok: true, token: 'new-cron-key' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(serverPushCronToken('session-token', true)).resolves.toBe('new-cron-key');
+    const init = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>)[0][1];
+    expect(JSON.parse(String(init.body))).toEqual({ rotate: true });
   });
 });
 

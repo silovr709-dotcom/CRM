@@ -1,5 +1,5 @@
 // Настройки напоминаний: правила «когда × о чём × куда», тихие часы и сводка.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell, BellRing, Check, ChevronDown, Copy, Moon, Plus, RotateCcw, Settings2, Trash2, Volume2,
 } from 'lucide-react';
@@ -43,6 +43,21 @@ export default function ReminderSettings() {
   const [pushBusy, setPushBusy] = useState(false);
   const [cronToken, setCronToken] = useState('');
   const [customOpen, setCustomOpen] = useState<string>('');
+  useEffect(() => {
+    let cancelled = false;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushState('off');
+      return () => { cancelled = true; };
+    }
+    setPushState('loading');
+    navigator.serviceWorker.ready
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => {
+        if (!cancelled) setPushState(subscription ? 'on' : 'off');
+      })
+      .catch(() => { if (!cancelled) setPushState('off'); });
+    return () => { cancelled = true; };
+  }, []);
   const rules = settings.reminderRules ?? [];
   const quiet = settings.quietHours ?? defaultQuietHours();
   const digest = settings.digest ?? defaultDigest();
@@ -138,6 +153,22 @@ export default function ReminderSettings() {
 
   const quietNow = inQuietHours(quiet, new Date());
 
+  const showCronCommand = async (rotate = false) => {
+    if (rotate && !confirm('Старый ключ перестанет работать сразу. После замены обновите команду в панели cron хостинга. Продолжить?')) return;
+    setPushBusy(true);
+    try {
+      const token = await serverPushCronToken(loadServerSession()?.token ?? '', rotate);
+      setCronToken(token);
+      notify(rotate
+        ? 'Ключ заменён. Немедленно обновите команду cron на хостинге.'
+        : 'Команда cron готова. Добавьте её в расписание хостинга.', 'ok');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Не удалось настроить серверный cron', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   return (
     <section className="card reminders-card">
       <div className="section-head">
@@ -171,7 +202,7 @@ export default function ReminderSettings() {
       </div>
 
       <div className="reminder-master">
-        <label className="chip-toggle active">
+        <label className={`chip-toggle${settings.notifications ? ' active' : ''}`}>
           <input
             type="checkbox"
             checked={settings.notifications}
@@ -184,7 +215,7 @@ export default function ReminderSettings() {
               }
             }}
           />
-          <Bell size={13} /> Уведомления включены
+          <Bell size={13} /> {settings.notifications ? 'Уведомления включены' : 'Уведомления выключены'}
         </label>
 
         <span className={`reminder-permission permission-${permission}`}>
@@ -267,20 +298,17 @@ export default function ReminderSettings() {
               type="button"
               className="btn small ghost"
               disabled={pushBusy}
-              onClick={async () => {
-                setPushBusy(true);
-                try {
-                  const token = await serverPushCronToken(loadServerSession()?.token ?? '');
-                  setCronToken(token);
-                  notify('Ключ планировщика создан. Добавьте команду в cron хостинга.', 'ok');
-                } catch (error) {
-                  notify(error instanceof Error ? error.message : 'Не удалось настроить серверный cron', 'error');
-                } finally {
-                  setPushBusy(false);
-                }
-              }}
+              onClick={() => void showCronCommand()}
             >
-              Создать ключ и показать команду cron
+              Показать команду cron
+            </button>
+            <button
+              type="button"
+              className="btn small ghost"
+              disabled={pushBusy}
+              onClick={() => void showCronCommand(true)}
+            >
+              Заменить ключ cron
             </button>
           </div>
           {cronToken && (
