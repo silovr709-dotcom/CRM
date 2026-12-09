@@ -418,10 +418,12 @@ function vapidJwt(string $audience, array $vapid): string
     $unsigned = $header . '.' . $payload;
     $pkey = openssl_pkey_get_private($vapid['privatePem']);
     if ($pkey === false) return '';
-    openssl_sign($unsigned, $der, $pkey, OPENSSL_ALGO_SHA256);
+    if (!openssl_sign($unsigned, $der, $pkey, OPENSSL_ALGO_SHA256)) return '';
     $raw = derToRawSignature($der);
-    if ($raw === '') return '';
-    return base64UrlEncode($raw);
+    if (strlen($raw) !== 64) return '';
+    // A compact JWT is header.payload.signature. Returning only the signature
+    // produces a malformed token that push services reject as an invalid JWT.
+    return $unsigned . '.' . base64UrlEncode($raw);
 }
 
 function sendWebPushEmpty(string $endpoint, array $vapid, ?array &$diagnostic = null): bool
