@@ -459,11 +459,11 @@ export async function serverPushSchedule(token: string, items: ServerScheduledPu
   });
 }
 
-export async function serverPushCronToken(token: string): Promise<string> {
+export async function serverPushCronToken(token: string, rotate = false): Promise<string> {
   const raw = await call<Record<string, unknown>>('push_cron_token', {
     method: 'POST',
     token,
-    body: {},
+    body: { rotate },
     timeoutMs: 12_000,
   });
   if (typeof raw.token !== 'string') throw new Error('Сервер не вернул ключ планировщика');

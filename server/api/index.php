@@ -1028,8 +1028,10 @@ if ($action === 'push_cron_token' && $method === 'POST') {
     $state = withState(function (array $state) { return [$state, false]; });
     requireOwner($state);
     $path = pushCronTokenPath();
+    $input = body();
+    $rotate = !empty($input['rotate']);
     $token = is_file($path) ? trim((string)@file_get_contents($path)) : '';
-    if (strlen($token) < 40) {
+    if ($rotate || strlen($token) < 40) {
         $token = bin2hex(random_bytes(32));
         if (file_put_contents($path, $token, LOCK_EX) === false) out(['ok' => false, 'error' => 'storage', 'message' => 'Не удалось сохранить ключ планировщика'], 500);
         @chmod($path, 0600);
