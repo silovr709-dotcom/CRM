@@ -431,6 +431,45 @@ export async function serverPushNotify(token: string, payload: PushNotifyPayload
   }
 }
 
+/** Сквозная проверка: именно сервер отправляет push на подписанное устройство. */
+export async function serverPushTest(token: string, subscription: PushSubscription): Promise<void> {
+  const json = subscription.toJSON();
+  await call('push_test', {
+    method: 'POST',
+    token,
+    body: { endpoint: json.endpoint },
+    timeoutMs: 15_000,
+  });
+}
+
+export interface ServerScheduledPush {
+  id: string;
+  notifyAt: string;
+  title: string;
+  body: string;
+  dealId?: string;
+}
+
+export async function serverPushSchedule(token: string, items: ServerScheduledPush[]): Promise<void> {
+  await call('push_schedule', {
+    method: 'POST',
+    token,
+    body: { items },
+    timeoutMs: 15_000,
+  });
+}
+
+export async function serverPushCronToken(token: string): Promise<string> {
+  const raw = await call<Record<string, unknown>>('push_cron_token', {
+    method: 'POST',
+    token,
+    body: {},
+    timeoutMs: 12_000,
+  });
+  if (typeof raw.token !== 'string') throw new Error('Сервер не вернул ключ планировщика');
+  return raw.token;
+}
+
 export interface PushInboxItem {
   title: string;
   body: string;

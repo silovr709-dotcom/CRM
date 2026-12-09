@@ -141,14 +141,19 @@ self.addEventListener('push', (event) => {
     } catch {
       /* сеть недоступна — покажем хотя бы общее уведомление */
     }
-    const item = items[0] || { title: 'CRM', body: 'Новое уведомление', tag: 'crm', dealId: '' };
-    await self.registration.showNotification(item.title || 'CRM', {
+    // Inbox отдаёт и удаляет пачку сообщений одним ответом. Показываем каждое,
+    // иначе при нескольких push между пробуждениями SW пользователь видел бы
+    // только первое, а остальные уже были бы удалены из очереди.
+    const notifications = items.length > 0
+      ? items
+      : [{ title: 'CRM', body: 'Новое уведомление', tag: 'crm', dealId: '' }];
+    await Promise.all(notifications.map((item) => self.registration.showNotification(item.title || 'CRM', {
       body: item.body || '',
       tag: item.tag || 'crm',
       icon: './icons/icon-192.png',
       badge: './icons/favicon-32.png',
       data: { dealId: item.dealId || '' },
-    });
+    })));
   })());
 });
 

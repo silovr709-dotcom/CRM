@@ -518,8 +518,10 @@ describe('движок напоминаний', () => {
 
 describe('история и откладывание', () => {
   it('запоминает отправленные и чистит их', () => {
-    markSentMap(['a|b|0|2026-10-24'], at('2026-10-24T12:00:00'));
-    expect(Object.keys(readSent())).toEqual(['a|b|0|2026-10-24']);
+    const now = new Date();
+    const id = `a|b|0|${now.toISOString().slice(0, 10)}`;
+    markSentMap([id], now);
+    expect(Object.keys(readSent())).toEqual([id]);
     clearSent();
     expect(readSent()).toEqual({});
   });

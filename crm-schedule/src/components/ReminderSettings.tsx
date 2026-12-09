@@ -12,7 +12,7 @@ import {
 } from '../lib/reminders';
 import { askNotifyPermission, notifyPermission, permissionHint, testNotification } from '../lib/notify';
 import { localScheduledCount, supportsLocalScheduling } from '../lib/localReminders';
-import { loadServerSession, serverPushSubscribe, serverPushUnsubscribe, serverPushVapid } from '../lib/server';
+import { loadServerSession, serverPushCronToken, serverPushSubscribe, serverPushTest, serverPushUnsubscribe, serverPushVapid } from '../lib/server';
 import { downloadRemindersIcs } from '../lib/reminderCalendar';
 
 const SOURCES: ReminderSource[] = [
@@ -41,6 +41,7 @@ export default function ReminderSettings() {
   const [permission, setPermission] = useState(() => notifyPermission());
   const [pushState, setPushState] = useState<'off' | 'on' | 'loading'>('off');
   const [pushBusy, setPushBusy] = useState(false);
+  const [cronToken, setCronToken] = useState('');
   const [customOpen, setCustomOpen] = useState<string>('');
   const rules = settings.reminderRules ?? [];
   const quiet = settings.quietHours ?? defaultQuietHours();
@@ -92,6 +93,25 @@ export default function ReminderSettings() {
       else notify('Не удалось сохранить подписку на сервере', 'error');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Не удалось включить push', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const testWebPush = async () => {
+    if (!server.user) return;
+    setPushBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        notify('На этом устройстве нет push-подписки. Сначала включите push.', 'error');
+        return;
+      }
+      await serverPushTest(loadServerSession()?.token ?? '', sub);
+      notify('Сервер принял тест. Уведомление должно появиться на этом устройстве.', 'ok');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Сервер не смог отправить тестовый push', 'error');
     } finally {
       setPushBusy(false);
     }
@@ -239,17 +259,56 @@ export default function ReminderSettings() {
       </div>
 
 
+      {server.user?.role === 'owner' && (
+        <div className="reminder-push">
+          <p><b>Серверное расписание.</b> Чтобы задачи и сделки приходили push-уведомлением в назначенное время, даже когда все приложения закрыты, серверный cron должен запускаться раз в минуту.</p>
+          <div className="save-row">
+            <button
+              type="button"
+              className="btn small ghost"
+              disabled={pushBusy}
+              onClick={async () => {
+                setPushBusy(true);
+                try {
+                  const token = await serverPushCronToken(loadServerSession()?.token ?? '');
+                  setCronToken(token);
+                  notify('Ключ планировщика создан. Добавьте команду в cron хостинга.', 'ok');
+                } catch (error) {
+                  notify(error instanceof Error ? error.message : 'Не удалось настроить серверный cron', 'error');
+                } finally {
+                  setPushBusy(false);
+                }
+              }}
+            >
+              Создать ключ и показать команду cron
+            </button>
+          </div>
+          {cronToken && (
+            <div className="field">
+              <label>Команда для cron хостинга (запускать каждую минуту)</label>
+              <code className="muted" style={{ display: 'block', overflowWrap: 'anywhere', userSelect: 'all' }}>
+                {`curl -fsS -X POST -H 'X-Cron-Token: ${cronToken}' '${window.location.origin}/api/index.php?action=push_dispatch' >/dev/null 2>&1`}
+              </code>
+              <small>Ключ — секретный. Не отправляйте его в чат и не публикуйте. После добавления команды в панели хостинга нажмите «Проверить доставку» на телефоне.</small>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="reminder-push">
         <p>
           <b>Push при закрытом приложении (если есть интернет).</b>{' '}
           {server.user
-            ? 'Подпишите это устройство: сервер будет будить его при новых сделках и назначении монтажа, даже если приложение закрыто.'
+            ? 'Подпишите устройство и настройте cron выше: сервер сможет присылать push по задачам, контактам, оплатам, графику и новым сделкам, когда CRM закрыта.'
             : 'Доступно после входа на сервере фирмы (раздел «Данные»).'}
         </p>
         {server.user && (
           <div className="save-row">
             <button type="button" className="btn small primary" disabled={pushBusy} onClick={() => void enableWebPush()}>
               {pushBusy ? 'Подключение…' : 'Включить push на этом устройстве'}
+            </button>
+            <button type="button" className="btn small ghost" disabled={pushBusy} onClick={() => void testWebPush()}>
+              Проверить доставку
             </button>
             <button type="button" className="btn small ghost" disabled={pushBusy} onClick={() => void disableWebPush()}>
               Отключить

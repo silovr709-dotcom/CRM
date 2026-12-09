@@ -32,6 +32,13 @@ describe('обновление установленного приложения
     expect(sw).toContain('clients.openWindow');
   });
 
+  it('обработчик push показывает всю полученную пачку, а не только первое сообщение', () => {
+    const push = section("self.addEventListener('push'", 'async function navigationFromNetwork');
+    expect(push).toContain('const notifications = items.length > 0');
+    expect(push).toContain('Promise.all(notifications.map');
+    expect(push).not.toContain('const item = items[0]');
+  });
+
   it('новая версия активируется сразу, не ожидая закрытия вкладок', () => {
     expect(section("self.addEventListener('install'", "self.addEventListener('activate'")).toContain('self.skipWaiting()');
   });

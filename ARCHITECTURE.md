@@ -17,7 +17,7 @@
 
 | Слой | Технология |
 |---|---|
-| Frontend | React 19 + TypeScript + Vite, PWA (service worker `crm-v7`) |
+| Frontend | React 18 + TypeScript + Vite, PWA (service worker `crm-v7`) |
 | Backend | PHP 8, один файл `server/api/index.php`, состояние `api/data/state.json` |
 | Файлы вложений | blob'ы `api/data/files/<id>.bin`, метаданные в состоянии |
 | Деплой | GitHub Actions → FTP (reg.ru), маркер `build.txt` |
